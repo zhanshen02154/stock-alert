@@ -3,14 +3,15 @@ import os
 import time
 from typing import Any, Optional
 
-from src.core.callbacks import get_callback_handlers
-from src.core.middlewares import inject_system_prompt
+from agent_memory_guard import Policy
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware, ToolRetryMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from src import ToolRegistry
+from src.core.callbacks import get_callback_handlers
 from src.core.llm.factory import create_llm_client
+from src.core.middlewares import ChineseMemoryGuardMiddleware, inject_system_prompt
 from src.core.prompts import get_prompt_manager
 from src.core.schemas import AgentType, Context, InventoryResult
 from src.knowledge.references import build_references
@@ -73,10 +74,13 @@ class InventoryAgent:
             system_prompt=system_msg.compile(),
             middleware=[
                 inject_system_prompt,
+                ChineseMemoryGuardMiddleware(
+                    policy=Policy.strict(), on_violation="block"
+                ),
                 SummarizationMiddleware(
                     model=self._openai_client.get_llm(),
                     trigger=[("fraction", 0.8), ("tokens", 8192)],
-                    keep=("messages", 5),
+                    keep=("messages", 6),
                     summary_prompt=summary_prompt.compile()
                 ),
                 ToolRetryMiddleware(
